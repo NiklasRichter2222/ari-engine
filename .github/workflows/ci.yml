@@ -56,6 +56,9 @@ jobs:
       - name: Build the voice engines for the runner
         run: native/voice/build-host.sh
 
+      - name: Run locale parity check
+        run: python3 tools/check_locale_parity.py
+
       - name: Run tests
         run: cargo test --workspace
 
