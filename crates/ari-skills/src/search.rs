@@ -1,4 +1,4 @@
-use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity};
+use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity, SupportedLocale};
 
 // A search is a command at the start of what was said: "search for X",
 // "look up X", "can you google X". The word "find" or "search" in the
@@ -17,6 +17,10 @@ const LEAD_INS: &[&[&str]] = &[
     &["puoi"],
     &["potresti"],
     &["per", "favore"],
+    // German
+    &["bitte"],
+    &["kannst", "du"],
+    &["könntest", "du"],
 ];
 
 /// The commands, longer before shorter so "search for" beats "search".
@@ -33,6 +37,14 @@ const COMMANDS: &[&[&str]] = &[
     &["cerca"],
     &["cercare"],
     &["trova"],
+    // German
+    &["suche", "nach"],
+    &["such", "nach"],
+    &["suche"],
+    &["such"],
+    &["google", "nach"],
+    &["google"],
+    &["schau", "nach"],
 ];
 
 /// Between the command and the query: "search the web for X".
@@ -49,7 +61,13 @@ const BRIDGES: &[&[&str]] = &[
 ];
 
 /// After the query: "google that for me", "search for cats please".
-const TAILS: &[&[&str]] = &[&["please"], &["for", "me"], &["per", "favore"]];
+const TAILS: &[&[&str]] = &[
+    &["please"],
+    &["for", "me"],
+    &["per", "favore"],
+    &["bitte"],
+    &["für", "mich"],
+];
 
 /// A whole query that stands for what the user was just asking about:
 /// "search for it" searched for the word "it".
@@ -57,6 +75,8 @@ const REFERENCES: &[&str] = &[
     "it", "that", "this", "them", "those", "these",
     // Italian: questo/questa (this), quello/quella (that)
     "questo", "questa", "quello", "quella",
+    // German
+    "es", "das", "danach",
 ];
 
 fn strip_leading<'a>(mut words: &'a [&'a str], phrases: &[&[&str]]) -> &'a [&'a str] {
@@ -201,9 +221,10 @@ impl Skill for SearchSkill {
         if query.is_empty() {
             return Response::Action(serde_json::json!({
                 "v": 1,
-                "speak": match ctx.locale.as_str() {
-                    "it" => "Cosa devo cercare?",
-                    _ => "What should I search for?",
+                "speak": match SupportedLocale::resolve(ctx.locale.as_str()) {
+                    SupportedLocale::It => "Cosa devo cercare?",
+                    SupportedLocale::De => "Wonach soll ich suchen?",
+                    SupportedLocale::En => "What should I search for?",
                 },
                 "await_reply": { "context": "query" },
             }));

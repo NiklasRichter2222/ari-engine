@@ -9,6 +9,7 @@ use crate::manifest::{
 };
 use crate::models::ModelCatalog;
 use crate::tls;
+use ari_core::SupportedLocale;
 use thiserror::Error;
 
 /// Sampling fields dropped when a tier falls back to its manifest pin. The
@@ -447,12 +448,14 @@ fn gather_gemini_answer(json: &mut serde_json::Value) {
 /// override, matching the existing behaviour. Keep the entries here
 /// in lockstep with `SupportedLocales` on each frontend.
 fn english_language_name(locale: &str) -> Option<&'static str> {
-    match locale {
-        "it" => Some("Italian"),
-        "es" => Some("Spanish"),
-        "fr" => Some("French"),
-        "de" => Some("German"),
-        _ => None,
+    match SupportedLocale::from_code(locale) {
+        Some(SupportedLocale::En) => None,
+        Some(other) => Some(other.english_name()),
+        None => match locale {
+            "es" => Some("Spanish"),
+            "fr" => Some("French"),
+            _ => None,
+        },
     }
 }
 

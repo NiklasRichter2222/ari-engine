@@ -1,4 +1,4 @@
-use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity};
+use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity, SupportedLocale};
 use chrono::Local;
 
 // English + Italian. The scorer is locale-agnostic; the words don't
@@ -22,6 +22,13 @@ const TRIGGER_PHRASES: &[&[&str]] = &[
     &["che", "ore"],
     &["dimmi", "ora"],
     &["ora", "attuale"],
+    // German
+    &["wie", "spät"],
+    &["wie", "viel", "uhr"],
+    &["wieviel", "uhr"],
+    &["welche", "uhrzeit"],
+    &["aktuelle", "uhrzeit"],
+    &["uhrzeit"],
 ];
 
 /// "what time does tesco close", "what time is the match", "a che ora
@@ -565,6 +572,19 @@ const CURRENT_TIME_EXAMPLES_IT: &[ExampleUtterance] = &[
     ExampleUtterance { text: "avrei bisogno di sapere l ora", args: "{}", weight: 0.85 },
 ];
 
+const CURRENT_TIME_EXAMPLES_DE: &[ExampleUtterance] = &[
+    ExampleUtterance { text: "wie spät ist es", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "wie viel uhr ist es", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "wieviel uhr ist es", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "wie spät haben wir es", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "welche uhrzeit haben wir", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "sag mir die uhrzeit", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "kannst du mir sagen wie spät es ist", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "kannst du mir die uhrzeit sagen", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "aktuelle uhrzeit", args: "{}", weight: 0.9 },
+    ExampleUtterance { text: "wie spät", args: "{}", weight: 0.8 },
+];
+
 pub struct CurrentTimeSkill;
 
 impl CurrentTimeSkill {
@@ -597,9 +617,10 @@ impl Skill for CurrentTimeSkill {
     }
 
     fn example_utterances_for(&self, locale: &str) -> &[ExampleUtterance] {
-        match locale {
-            "it" => CURRENT_TIME_EXAMPLES_IT,
-            _ => CURRENT_TIME_EXAMPLES_EN,
+        match SupportedLocale::resolve(locale) {
+            SupportedLocale::It => CURRENT_TIME_EXAMPLES_IT,
+            SupportedLocale::De => CURRENT_TIME_EXAMPLES_DE,
+            SupportedLocale::En => CURRENT_TIME_EXAMPLES_EN,
         }
     }
 
@@ -633,9 +654,10 @@ impl Skill for CurrentTimeSkill {
         // ("It's 3:25 PM."). Other shipped locales use 24-hour ("alle
         // 15:25") — that's the conventional written form in IT/ES/FR/DE
         // and avoids translating the AM/PM tokens.
-        let response = match ctx.locale.as_str() {
-            "it" => format!("Sono le {}.", now.format("%H:%M")),
-            _ => format!("It's {}.", now.format("%-I:%M %p")),
+        let response = match SupportedLocale::resolve(ctx.locale.as_str()) {
+            SupportedLocale::It => format!("Sono le {}.", now.format("%H:%M")),
+            SupportedLocale::De => format!("Es ist {} Uhr.", now.format("%H:%M")),
+            SupportedLocale::En => format!("It's {}.", now.format("%-I:%M %p")),
         };
         Response::Text(response)
     }

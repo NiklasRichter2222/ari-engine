@@ -1,4 +1,4 @@
-use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity};
+use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity, SupportedLocale};
 
 // English + Italian trigger words. Same union-dictionary approach as
 // the reminder skill's parser — words don't collide across these
@@ -14,6 +14,9 @@ const GREETINGS: &[&str] = &[
     // to the assistant, which is what the Italian router examples assume.
     "ciao", "salve", "buongiorno", "buonasera",
     "ciao ari", "salve ari",
+    // German. No "gute nacht" (farewell).
+    "hallo", "hi", "moin", "servus", "guten morgen", "guten tag", "guten abend",
+    "hallo ari", "hey ari",
 ];
 
 const HOW_ARE_YOU: &[&[&str]] = &[
@@ -26,6 +29,10 @@ const HOW_ARE_YOU: &[&[&str]] = &[
     // Italian
     &["come", "stai"],
     &["come", "va"],
+    // German
+    &["wie", "geht", "es", "dir"],
+    &["wie", "gehts"],
+    &["alles", "klar"],
 ];
 
 const RESPONSES_EN: &[&str] = &[
@@ -42,17 +49,26 @@ const RESPONSES_IT: &[&str] = &[
     "Ciao! Sono qui quando vuoi.",
 ];
 
+const RESPONSES_DE: &[&str] = &[
+    "Hey! Was kann ich für dich tun?",
+    "Hallo! Wie kann ich dir helfen?",
+    "Hi! Was liegt dir auf dem Herzen?",
+    "Hey! Ich bin bereit, wenn du es bist.",
+];
+
 fn responses_for_locale(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => RESPONSES_IT,
-        _ => RESPONSES_EN,
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => RESPONSES_IT,
+        SupportedLocale::De => RESPONSES_DE,
+        SupportedLocale::En => RESPONSES_EN,
     }
 }
 
 fn how_are_you_response(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Sto benissimo, grazie! Come posso aiutarti?",
-        _ => "I'm doing great, thanks for asking! How can I help you?",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Sto benissimo, grazie! Come posso aiutarti?",
+        SupportedLocale::De => "Mir geht's super, danke der Nachfrage! Wie kann ich dir helfen?",
+        SupportedLocale::En => "I'm doing great, thanks for asking! How can I help you?",
     }
 }
 
@@ -549,6 +565,19 @@ const GREETING_EXAMPLES_IT: &[ExampleUtterance] = &[
     ExampleUtterance { text: "come va la vita", args: "{}", weight: 0.95 },
 ];
 
+const GREETING_EXAMPLES_DE: &[ExampleUtterance] = &[
+    ExampleUtterance { text: "hallo ari wie geht es dir", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "hi ari bist du da", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "bist du da ari", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "moin ari", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "servus ari", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "guten morgen ari", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "guten tag ari", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "guten abend ari", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "hey ari alles klar", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "na wie gehts", args: "{}", weight: 0.9 },
+];
+
 pub struct GreetingSkill;
 
 impl GreetingSkill {
@@ -581,9 +610,10 @@ impl Skill for GreetingSkill {
     }
 
     fn example_utterances_for(&self, locale: &str) -> &[ExampleUtterance] {
-        match locale {
-            "it" => GREETING_EXAMPLES_IT,
-            _ => GREETING_EXAMPLES_EN,
+        match SupportedLocale::resolve(locale) {
+            SupportedLocale::It => GREETING_EXAMPLES_IT,
+            SupportedLocale::De => GREETING_EXAMPLES_DE,
+            SupportedLocale::En => GREETING_EXAMPLES_EN,
         }
     }
 

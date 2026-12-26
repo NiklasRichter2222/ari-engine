@@ -3,6 +3,8 @@
 //! are the same in every language; each expands to its phrase in the active
 //! locale, so a command does exactly what saying it would.
 
+use ari_core::SupportedLocale;
+
 use crate::{
     capture_prefixes, clear_conversation_phrases, forget_all_phrases, forget_prefixes,
     recall_query_phrases,
@@ -45,17 +47,22 @@ impl SlashCommand {
 
     // it: DRAFT, needs native review (see plan Global Constraints).
     pub fn description_for(self, locale: &str) -> &'static str {
-        match (self, locale) {
-            (SlashCommand::Clear, "it") => "Cancella la conversazione e ricomincia",
-            (SlashCommand::Clear, _) => "Clear the conversation and start over",
-            (SlashCommand::Remember, "it") => "Ricorda qualcosa su di te",
-            (SlashCommand::Remember, _) => "Remember something about you",
-            (SlashCommand::Forget, "it") => "Dimentica una cosa che mi hai detto",
-            (SlashCommand::Forget, _) => "Forget something you told me",
-            (SlashCommand::ForgetAll, "it") => "Dimentica tutto su di te",
-            (SlashCommand::ForgetAll, _) => "Forget everything about you",
-            (SlashCommand::Recall, "it") => "Cosa ricordo di te",
-            (SlashCommand::Recall, _) => "What I remember about you",
+        match (self, SupportedLocale::resolve(locale)) {
+            (SlashCommand::Clear, SupportedLocale::It) => "Cancella la conversazione e ricomincia",
+            (SlashCommand::Clear, SupportedLocale::De) => "Unterhaltung löschen und neu anfangen",
+            (SlashCommand::Clear, SupportedLocale::En) => "Clear the conversation and start over",
+            (SlashCommand::Remember, SupportedLocale::It) => "Ricorda qualcosa su di te",
+            (SlashCommand::Remember, SupportedLocale::De) => "Etwas über dich merken",
+            (SlashCommand::Remember, SupportedLocale::En) => "Remember something about you",
+            (SlashCommand::Forget, SupportedLocale::It) => "Dimentica una cosa che mi hai detto",
+            (SlashCommand::Forget, SupportedLocale::De) => "Etwas vergessen, das du mir gesagt hast",
+            (SlashCommand::Forget, SupportedLocale::En) => "Forget something you told me",
+            (SlashCommand::ForgetAll, SupportedLocale::It) => "Dimentica tutto su di te",
+            (SlashCommand::ForgetAll, SupportedLocale::De) => "Alles über dich vergessen",
+            (SlashCommand::ForgetAll, SupportedLocale::En) => "Forget everything about you",
+            (SlashCommand::Recall, SupportedLocale::It) => "Cosa ricordo di te",
+            (SlashCommand::Recall, SupportedLocale::De) => "Was ich mir über dich gemerkt habe",
+            (SlashCommand::Recall, SupportedLocale::En) => "What I remember about you",
         }
     }
 

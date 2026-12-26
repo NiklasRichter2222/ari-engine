@@ -8,7 +8,8 @@
 //!
 //! - **Hand-rolled (this module):** ~3 KB of binary impact, covers the
 //!   languages we plan to support in the Phase-3 horizon, easy to add a
-//!   new locale (one entry in [`LOCALES`]). Doesn't handle plural
+//!   new locale (one variant in [`SupportedLocale`] and a corresponding
+//!   `FORMATTER_*` constant here). Doesn't handle plural
 //!   forms, relative dates ("3 days ago"), CJK, or the long tail of
 //!   Unicode tailorings.
 //! - **`icu4x`:** ~10–15 MB binary impact (CLDR data), full Unicode
@@ -30,6 +31,7 @@
 //! cheap and keeps the host-import contract total.
 
 use crate::platform_capabilities::days_to_ymd;
+use ari_core::SupportedLocale;
 
 /// Style hint accepted by the host-import functions. Hand-rolled
 /// implementation only differentiates `Long` from everything else for
@@ -60,7 +62,8 @@ impl FormatStyle {
 
 /// Per-locale formatting data. One entry per supported language code.
 struct LocaleFormatter {
-    /// ISO 639-1 lowercase code this entry serves.
+    /// ISO 639-1 lowercase code this entry serves (read by `tools/check_locale_parity.py`).
+    #[allow(dead_code)]
     code: &'static str,
     /// Full month names, January..December (index 0..=11).
     month_full: [&'static str; 12],
@@ -85,46 +88,62 @@ enum CurrencyPosition {
     Suffix,
 }
 
-const LOCALES: &[LocaleFormatter] = &[
-    LocaleFormatter {
-        code: "en",
-        month_full: [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December",
-        ],
-        month_short: [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ],
-        decimal: '.',
-        group: ',',
-        currency_position: CurrencyPosition::Prefix,
-        currency_space: false,
-    },
-    LocaleFormatter {
-        code: "it",
-        month_full: [
-            "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
-            "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
-        ],
-        month_short: [
-            "gen", "feb", "mar", "apr", "mag", "giu",
-            "lug", "ago", "set", "ott", "nov", "dic",
-        ],
-        decimal: ',',
-        group: '.',
-        currency_position: CurrencyPosition::Suffix,
-        currency_space: true,
-    },
-];
+const FORMATTER_EN: LocaleFormatter = LocaleFormatter {
+    code: "en",
+    month_full: [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ],
+    month_short: [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ],
+    decimal: '.',
+    group: ',',
+    currency_position: CurrencyPosition::Prefix,
+    currency_space: false,
+};
+
+const FORMATTER_IT: LocaleFormatter = LocaleFormatter {
+    code: "it",
+    month_full: [
+        "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+        "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+    ],
+    month_short: [
+        "gen", "feb", "mar", "apr", "mag", "giu",
+        "lug", "ago", "set", "ott", "nov", "dic",
+    ],
+    decimal: ',',
+    group: '.',
+    currency_position: CurrencyPosition::Suffix,
+    currency_space: true,
+};
+
+const FORMATTER_DE: LocaleFormatter = LocaleFormatter {
+    code: "de",
+    month_full: [
+        "Januar", "Februar", "März", "April", "Mai", "Juni",
+        "Juli", "August", "September", "Oktober", "November", "Dezember",
+    ],
+    month_short: [
+        "Jan", "Feb", "Mär", "Apr", "Mai", "Jun",
+        "Jul", "Aug", "Sep", "Okt", "Nov", "Dez",
+    ],
+    decimal: ',',
+    group: '.',
+    currency_position: CurrencyPosition::Suffix,
+    currency_space: true,
+};
 
 /// Resolve a locale code to its formatter, falling back to canonical
 /// English when the requested locale isn't in the supported set.
 fn format_for(locale: &str) -> &'static LocaleFormatter {
-    LOCALES
-        .iter()
-        .find(|f| f.code == locale)
-        .unwrap_or(&LOCALES[0])
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::En => &FORMATTER_EN,
+        SupportedLocale::It => &FORMATTER_IT,
+        SupportedLocale::De => &FORMATTER_DE,
+    }
 }
 
 /// Format a Unix epoch millisecond timestamp as a date in the given

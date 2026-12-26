@@ -58,6 +58,7 @@ enum InterceptMatch {
 fn stop_phrases(locale: &str) -> &'static [&'static str] {
     match locale {
         "it" => &["ferma", "stop", "basta"],
+        "de" => &["stopp", "stop", "aufhören", "aus", "schluss"],
         _ => &["stop", "stopped", "stops"],
     }
 }
@@ -70,6 +71,7 @@ fn stop_phrases(locale: &str) -> &'static [&'static str] {
 fn spoken_endings(locale: &str) -> &'static [&'static str] {
     match locale {
         "it" => &[],
+        "de" => &[],
         _ => &["s", "d", "ed", "led"],
     }
 }

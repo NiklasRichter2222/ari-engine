@@ -1,4 +1,4 @@
-use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity};
+use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity, SupportedLocale};
 
 // English + Italian trigger verbs. The `to_math_expr` step strips
 // these from the input before passing the rest to the expression
@@ -8,6 +8,8 @@ const TRIGGER_WORDS: &[&str] = &[
     "calculate", "compute", "eval", "solve",
     // Italian: calcola (calculate), risolvi (solve)
     "calcola", "risolvi",
+    // German
+    "berechne", "rechne", "löse",
 ];
 
 // Math word → operator, per locale. English and Italian only.
@@ -38,10 +40,23 @@ const MATH_WORDS_IT: &[(&str, &str)] = &[
     ("al cubo", "^3"),
 ];
 
+const MATH_WORDS_DE: &[(&str, &str)] = &[
+    ("geteilt durch", "/"),
+    ("multipliziert mit", "*"),
+    ("zum quadrat", "^2"),
+    ("hoch", "^"),
+    ("plus", "+"),
+    ("minus", "-"),
+    ("mal", "*"),
+    ("durch", "/"),
+    ("modulo", "%"),
+];
+
 fn math_words(locale: &str) -> &'static [(&'static str, &'static str)] {
-    match locale {
-        "it" => MATH_WORDS_IT,
-        _ => MATH_WORDS_EN,
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => MATH_WORDS_IT,
+        SupportedLocale::De => MATH_WORDS_DE,
+        SupportedLocale::En => MATH_WORDS_EN,
     }
 }
 
@@ -55,22 +70,26 @@ fn math_words(locale: &str) -> &'static [(&'static str, &'static str)] {
 // there as evidence of arithmetic, and "abbassa le luci al 30 percento" is
 // a lights command, not a sum.
 const PERCENT_PHRASES_IT: &[&str] = &["percentuale", "per cento", "percento"];
+const PERCENT_PHRASES_DE: &[&str] = &["prozent"];
 
 fn percent_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => PERCENT_PHRASES_IT,
-        _ => &[],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => PERCENT_PHRASES_IT,
+        SupportedLocale::De => PERCENT_PHRASES_DE,
+        SupportedLocale::En => &[],
     }
 }
 
 // Leading "what is" style phrases stripped before evaluation, per locale.
 const LEADIN_PHRASES_EN: &[&str] = &["what is", "how much is"];
 const LEADIN_PHRASES_IT: &[&str] = &["quanto fa", "quanto è", "quanto e"];
+const LEADIN_PHRASES_DE: &[&str] = &["was ist", "wie viel ist", "wieviel ist"];
 
 fn leadin_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => LEADIN_PHRASES_IT,
-        _ => LEADIN_PHRASES_EN,
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => LEADIN_PHRASES_IT,
+        SupportedLocale::De => LEADIN_PHRASES_DE,
+        SupportedLocale::En => LEADIN_PHRASES_EN,
     }
 }
 
@@ -488,6 +507,22 @@ fn has_math_content(input: &str, locale: &str) -> bool {
     has_digits && has_operators
 }
 
+const CALCULATOR_EXAMPLES_DE: &[ExampleUtterance] = &[
+    ExampleUtterance { text: "was ist {n1} plus {n2}", args: r#"{"expression": "{n1} + {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "wie viel ist {n1} plus {n2}", args: r#"{"expression": "{n1} + {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "{n1} plus {n2}", args: r#"{"expression": "{n1} + {n2}"}"#, weight: 0.6 },
+    ExampleUtterance { text: "rechne {n1} plus {n2}", args: r#"{"expression": "{n1} + {n2}"}"#, weight: 0.95 },
+    ExampleUtterance { text: "berechne {n1} plus {n2}", args: r#"{"expression": "{n1} + {n2}"}"#, weight: 0.95 },
+    ExampleUtterance { text: "was ist {n1} minus {n2}", args: r#"{"expression": "{n1} - {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "wie viel ist {n1} minus {n2}", args: r#"{"expression": "{n1} - {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "was ist {n1} mal {n2}", args: r#"{"expression": "{n1} * {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "wie viel ist {n1} mal {n2}", args: r#"{"expression": "{n1} * {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "was ist {n1} geteilt durch {n2}", args: r#"{"expression": "{n1} / {n2}"}"#, weight: 0.85 },
+    ExampleUtterance { text: "was ist {n1} durch {n2}", args: r#"{"expression": "{n1} / {n2}"}"#, weight: 0.75 },
+    ExampleUtterance { text: "was ist {n1} hoch {n2}", args: r#"{"expression": "{n1} ^ {n2}"}"#, weight: 0.85 },
+    ExampleUtterance { text: "was ist {n1} zum quadrat", args: r#"{"expression": "{n1} ^ 2"}"#, weight: 0.85 },
+];
+
 impl Skill for CalculatorSkill {
     fn id(&self) -> &str {
         "calculator"
@@ -510,9 +545,10 @@ impl Skill for CalculatorSkill {
     }
 
     fn example_utterances_for(&self, locale: &str) -> &[ExampleUtterance] {
-        match locale {
-            "it" => CALCULATOR_EXAMPLES_IT,
-            _ => CALCULATOR_EXAMPLES_EN,
+        match SupportedLocale::resolve(locale) {
+            SupportedLocale::It => CALCULATOR_EXAMPLES_IT,
+            SupportedLocale::De => CALCULATOR_EXAMPLES_DE,
+            SupportedLocale::En => CALCULATOR_EXAMPLES_EN,
         }
     }
 
@@ -553,9 +589,10 @@ impl Skill for CalculatorSkill {
                 Response::Action(serde_json::json!({ "v": 1, "_ari_no_match": true }))
             }
             None => Response::Text(
-                match ctx.locale.as_str() {
-                    "it" => "Mi spiace, non sono riuscito a calcolare quell'espressione.",
-                    _ => "Sorry, I couldn't evaluate that expression.",
+                match SupportedLocale::resolve(ctx.locale.as_str()) {
+                    SupportedLocale::It => "Mi spiace, non sono riuscito a calcolare quell'espressione.",
+                    SupportedLocale::De => "Tut mir leid, das konnte ich nicht ausrechnen.",
+                    SupportedLocale::En => "Sorry, I couldn't evaluate that expression.",
                 }
                 .to_string(),
             ),

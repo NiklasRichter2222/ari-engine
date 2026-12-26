@@ -3,7 +3,7 @@
 //! "handoff" is already the on-device assistant's offer of a cloud one. See
 //! `docs/superpowers/specs/2026-12-09-handoff-design.md`.
 
-use ari_core::normalize_input;
+use ari_core::{normalize_input, SupportedLocale};
 
 use crate::strip_command_prefix;
 
@@ -61,8 +61,8 @@ pub(crate) enum Handoff {
 // Whole utterances after normalising, with the device's name after them.
 // it: DRAFT, needs native review (see plan Global Constraints).
 fn prefixes(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &[
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &[
             "continua questa conversazione sul ",
             "continua questa conversazione sulla ",
             "continua questa conversazione su ",
@@ -76,7 +76,18 @@ fn prefixes(locale: &str) -> &'static [&'static str] {
             "sposta questo sulla ",
             "sposta questo su ",
         ],
-        _ => &[
+        SupportedLocale::De => &[
+            "setze diese unterhaltung auf ",
+            "setze das gespräch auf ",
+            "mach diese unterhaltung auf ",
+            "mach das gespräch auf ",
+            "unterhaltung weiterführen auf ",
+            "weiter auf ",
+            "verschiebe diese unterhaltung auf ",
+            "verschiebe das auf ",
+            "schiebe das auf ",
+        ],
+        SupportedLocale::En => &[
             "continue this conversation on ",
             "continue the conversation on ",
             "continue this on ",
@@ -91,19 +102,24 @@ fn prefixes(locale: &str) -> &'static [&'static str] {
 
 /// Words before a device's name that aren't part of it.
 fn fillers(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["mio ", "mia ", "il ", "la "],
-        _ => &["my ", "the "],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["mio ", "mia ", "il ", "la "],
+        SupportedLocale::De => &["meinem ", "meiner ", "mein ", "dem ", "der ", "den ", "das "],
+        SupportedLocale::En => &["my ", "the "],
     }
 }
 
 fn kind_named(said: &str, locale: &str) -> Option<DeviceKind> {
-    let (phones, computers): (&[&str], &[&str]) = match locale {
-        "it" => (
+    let (phones, computers): (&[&str], &[&str]) = match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => (
             &["telefono", "cellulare", "smartphone"],
             &["computer", "portatile", "pc", "laptop", "fisso"],
         ),
-        _ => (
+        SupportedLocale::De => (
+            &["handy", "telefon", "smartphone"],
+            &["computer", "laptop", "notebook", "rechner", "pc", "desktop"],
+        ),
+        SupportedLocale::En => (
             &["phone", "mobile", "mobile phone"],
             &["computer", "laptop", "desktop", "pc"],
         ),
@@ -177,53 +193,60 @@ pub(crate) fn hand_off(
 }
 
 fn handed_off(name: &str, locale: &str) -> String {
-    match locale {
-        "it" => format!("Fatto, è su {name}."),
-        _ => format!("Done, it's on {name}."),
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("Fatto, è su {name}."),
+        SupportedLocale::De => format!("Erledigt, ist jetzt auf {name}."),
+        SupportedLocale::En => format!("Done, it's on {name}."),
     }
 }
 
 fn unreachable(name: &str, locale: &str) -> String {
-    match locale {
-        "it" => format!("Non riesco a raggiungere {name}."),
-        _ => format!("I couldn't reach {name}."),
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("Non riesco a raggiungere {name}."),
+        SupportedLocale::De => format!("Ich konnte {name} nicht erreichen."),
+        SupportedLocale::En => format!("I couldn't reach {name}."),
     }
 }
 
 fn no_such_device(said: &str, locale: &str) -> String {
-    match locale {
-        "it" => format!("Non hai un dispositivo chiamato {said}."),
-        _ => format!("You don't have a device called {said}."),
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("Non hai un dispositivo chiamato {said}."),
+        SupportedLocale::De => format!("Du hast kein Gerät namens {said}."),
+        SupportedLocale::En => format!("You don't have a device called {said}."),
     }
 }
 
 fn which_one(names: &[&str], locale: &str) -> String {
-    let (or, ask) = match locale {
-        "it" => (" o ", "Quale"),
-        _ => (" or ", "Which one"),
+    let (or, ask) = match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => (" o ", "Quale"),
+        SupportedLocale::De => (" oder ", "Welches"),
+        SupportedLocale::En => (" or ", "Which one"),
     };
     let (last, rest) = names.split_last().expect("several names");
     format!("{ask}: {}{or}{last}?", rest.join(", "))
 }
 
 fn already_here(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Lo stai già usando.",
-        _ => "You're already on it.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Lo stai già usando.",
+        SupportedLocale::De => "Du bist schon auf diesem Gerät.",
+        SupportedLocale::En => "You're already on it.",
     }
 }
 
 fn nothing_to_continue(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Non c'è nessuna conversazione da continuare.",
-        _ => "There's no conversation to continue.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Non c'è nessuna conversazione da continuare.",
+        SupportedLocale::De => "Es gibt keine Unterhaltung zum Fortsetzen.",
+        SupportedLocale::En => "There's no conversation to continue.",
     }
 }
 
 fn too_long(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Quella risposta è troppo lunga da passare.",
-        _ => "That answer is too long to hand off.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Quella risposta è troppo lunga da passare.",
+        SupportedLocale::De => "Diese Antwort ist zu lang zum Übergeben.",
+        SupportedLocale::En => "That answer is too long to hand off.",
     }
 }
 

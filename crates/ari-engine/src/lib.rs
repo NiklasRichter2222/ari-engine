@@ -1,6 +1,6 @@
 use ari_core::{
     normalize_input, AppEntry, Response, Skill, SkillContext,
-    Specificity,
+    Specificity, SupportedLocale,
 };
 use ari_skill_loader::assistant::{AssistantApiError, Audience, ConfigStore, WebSearch};
 use ari_skill_loader::manifest::ApiConfig;
@@ -76,12 +76,15 @@ pub const FALLBACK_RESPONSE: &str = "Sorry, I didn't understand that.";
 /// not sure" rather than silence. Falls back to the English
 /// constant for unknown locales.
 pub fn fallback_response_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Scusa, non ho capito.",
-        "es" => "Lo siento, no entendí.",
-        "fr" => "Désolé, je n'ai pas compris.",
-        "de" => "Entschuldigung, das habe ich nicht verstanden.",
-        _ => FALLBACK_RESPONSE,
+    match SupportedLocale::from_code(locale) {
+        Some(SupportedLocale::It) => "Scusa, non ho capito.",
+        Some(SupportedLocale::De) => "Entschuldigung, das habe ich nicht verstanden.",
+        Some(SupportedLocale::En) => FALLBACK_RESPONSE,
+        None => match locale {
+            "es" => "Lo siento, no entendí.",
+            "fr" => "Désolé, je n'ai pas compris.",
+            _ => FALLBACK_RESPONSE,
+        },
     }
 }
 
@@ -183,21 +186,33 @@ struct ConversationBuffer {
 /// Localized acknowledgement spoken when the user cancels a pending question.
 pub const CANCEL_ACK: &str = "Okay.";
 pub fn cancel_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Va bene.",
-        // es/fr/de: fall back to English until natively reviewed (see plan
-        // Global Constraints — do not machine-translate).
-        _ => CANCEL_ACK,
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Va bene.",
+        SupportedLocale::De => "Okay.",
+        SupportedLocale::En => CANCEL_ACK,
     }
 }
 
 /// Phrases that cancel a pending question. Compared against the
 /// post-`normalize_input` utterance (lowercased, contractions expanded).
 fn cancel_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
+    match SupportedLocale::resolve(locale) {
         // it: needs native review (see plan Global Constraints).
-        "it" => &["annulla", "lascia stare", "lascia perdere", "ferma", "ferma tutto", "stop"],
-        _ => &["cancel", "never mind", "nevermind", "stop", "forget it"],
+        SupportedLocale::It => &["annulla", "lascia stare", "lascia perdere", "ferma", "ferma tutto", "stop"],
+        SupportedLocale::De => &[
+            "abbrechen",
+            "abbruch",
+            "egal",
+            "lass es",
+            "vergiss es",
+            "stopp",
+            "stop",
+            "aufhören",
+            "doch nicht",
+            "lass gut sein",
+            "beenden",
+        ],
+        SupportedLocale::En => &["cancel", "never mind", "nevermind", "stop", "forget it"],
     }
 }
 
@@ -211,15 +226,24 @@ fn is_cancel_phrase(normalized: &str, locale: &str) -> bool {
 // utterances (exact eq) so "stop the timer" never triggers an exit.
 // it: DRAFT — needs native review (see plan Global Constraints).
 fn enter_conversation_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &[
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &[
             "parliamo",
             "chiacchieriamo",
             "conversiamo",
             "continua ad ascoltare",
             "inizia una conversazione",
         ],
-        _ => &[
+        SupportedLocale::De => &[
+            "lass uns reden",
+            "reden wir",
+            "lass uns quatschen",
+            "lass uns unterhalten",
+            "hör weiter zu",
+            "unterhaltung starten",
+            "starte eine unterhaltung",
+        ],
+        SupportedLocale::En => &[
             "let us talk",
             "let us chat",
             "let us have a conversation",
@@ -236,11 +260,27 @@ fn enter_conversation_phrases(locale: &str) -> &'static [&'static str] {
 }
 
 fn exit_conversation_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["basta", "arrivederci", "è tutto", "abbiamo finito", "fine conversazione"],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["basta", "arrivederci", "è tutto", "abbiamo finito", "fine conversazione"],
+        SupportedLocale::De => &[
+            "stopp",
+            "stop",
+            "tschüss",
+            "auf wiedersehen",
+            "das wars",
+            "das ist alles",
+            "wir sind fertig",
+            "unterhaltung beenden",
+            "ende",
+            "ich bin fertig",
+            "das reicht",
+            "wir können aufhören",
+            "beende das gespräch",
+            "ich möchte nicht mehr reden",
+        ],
         // "stopped"/"stops": the STT model often transcribes a spoken "stop"
         // as one of these (verified on-device), so accept them as exits too.
-        _ => &["stop", "stopped", "stops", "goodbye", "that is all", "we are done", "end conversation"],
+        SupportedLocale::En => &["stop", "stopped", "stops", "goodbye", "that is all", "we are done", "end conversation"],
     }
 }
 
@@ -253,25 +293,28 @@ fn is_exit_conversation_phrase(normalized: &str, locale: &str) -> bool {
 }
 
 pub fn enter_conversation_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Va bene, ti ascolto.",
-        _ => "Okay, I'm listening.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Va bene, ti ascolto.",
+        SupportedLocale::De => "Okay, ich höre zu.",
+        SupportedLocale::En => "Okay, I'm listening.",
     }
 }
 
 pub fn exit_conversation_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Va bene.",
-        _ => "Okay.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Va bene.",
+        SupportedLocale::De => "Okay.",
+        SupportedLocale::En => "Okay.",
     }
 }
 
 /// Spoken when the user tries to enter "Let's Talk" mode while conversation
 /// memory is switched off — the mode is meaningless without it.
 pub fn conversation_memory_required_msg_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Dovrai attivare la memoria delle conversazioni per la modalità “Parliamo”.",
-        _ => "You'll need to turn on conversation memory for Let's Talk mode.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Dovrai attivare la memoria delle conversazioni per la modalità “Parliamo”.",
+        SupportedLocale::De => "Dafür musst du den Gesprächsspeicher aktivieren.",
+        SupportedLocale::En => "You'll need to turn on conversation memory for Let's Talk mode.",
     }
 }
 
@@ -280,8 +323,8 @@ pub fn conversation_memory_required_msg_for(locale: &str) -> &'static str {
 // assistant, which could only say it couldn't (ari-android#40).
 // it: DRAFT, needs native review (see plan Global Constraints).
 fn clear_conversation_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &[
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &[
             "cancella la cronologia",
             "cancella la chat",
             "cancella la conversazione",
@@ -289,7 +332,17 @@ fn clear_conversation_phrases(locale: &str) -> &'static [&'static str] {
             "ricominciamo da capo",
             "ricomincia da capo",
         ],
-        _ => &[
+        SupportedLocale::De => &[
+            "verlauf löschen",
+            "chat löschen",
+            "unterhaltung löschen",
+            "gespräch löschen",
+            "neue unterhaltung",
+            "neues gespräch",
+            "von vorne anfangen",
+            "nochmal von vorne",
+        ],
+        SupportedLocale::En => &[
             "clear history",
             "clear the history",
             "clear my history",
@@ -310,9 +363,10 @@ fn is_clear_conversation_phrase(normalized: &str, locale: &str) -> bool {
 }
 
 pub fn conversation_cleared_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Fatto, ricominciamo da capo.",
-        _ => "Done, fresh start.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Fatto, ricominciamo da capo.",
+        SupportedLocale::De => "Erledigt, wir fangen neu an.",
+        SupportedLocale::En => "Done, fresh start.",
     }
 }
 
@@ -326,9 +380,10 @@ fn skill_suggestion_response(suggestion: &ari_skill_loader::suggest::SkillSugges
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => suggestion.id.clone(),
     };
-    let speak = match locale {
-        "it" => format!("Lo skill {name} può farlo. Vuoi aggiungerlo?"),
-        _ => format!("The {name} skill can do that. Want to add it?"),
+    let speak = match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("Lo skill {name} può farlo. Vuoi aggiungerlo?"),
+        SupportedLocale::De => format!("Der Skill {name} kann das. Soll ich ihn hinzufügen?"),
+        SupportedLocale::En => format!("The {name} skill can do that. Want to add it?"),
     };
     Response::Action(serde_json::json!({
         "v": 1,
@@ -347,20 +402,22 @@ fn skill_suggestion_response(suggestion: &ari_skill_loader::suggest::SkillSugges
 /// "ricordati che " must precede "ricordati "). Each carries a trailing space
 /// so a bare command word can't match.
 fn capture_prefixes(locale: &str) -> &'static [&'static str] {
-    match locale {
+    match SupportedLocale::resolve(locale) {
         // it: accepts both "ricorda che" and "ricordati che" (and the bare
         // "ricorda"/"ricordati") — the settings copy tells users "ricorda che…".
-        "it" => &["ricordati che ", "ricorda che ", "ricordati ", "ricorda "],
-        _ => &["remember that ", "remember "],
+        SupportedLocale::It => &["ricordati che ", "ricorda che ", "ricordati ", "ricorda "],
+        SupportedLocale::De => &["merk dir dass ", "merke dir dass ", "merk dir ", "merke dir ", "merk ", "merke "],
+        SupportedLocale::En => &["remember that ", "remember "],
     }
 }
 
 /// Localized "forget …" (forget-one) prefixes, same ordering rule as
 /// [`capture_prefixes`].
 fn forget_prefixes(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["dimenticati che ", "dimentica che ", "dimenticati ", "dimentica "],
-        _ => &["forget that ", "forget "],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["dimenticati che ", "dimentica che ", "dimenticati ", "dimentica "],
+        SupportedLocale::De => &["vergiss dass ", "vergiss "],
+        SupportedLocale::En => &["forget that ", "forget "],
     }
 }
 
@@ -396,9 +453,10 @@ fn remembered_fact_forget<'a>(normalized: &'a str, locale: &str) -> Option<&'a s
 }
 
 fn forget_all_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["dimentica tutto su di me", "dimentica tutto quello che sai su di me"],
-        _ => &["forget everything about me", "forget everything you know about me"],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["dimentica tutto su di me", "dimentica tutto quello che sai su di me"],
+        SupportedLocale::De => &["vergiss alles über mich", "vergiss alles was du über mich weißt"],
+        SupportedLocale::En => &["forget everything about me", "forget everything you know about me"],
     }
 }
 
@@ -407,9 +465,10 @@ fn is_forget_all_phrase(normalized: &str, locale: &str) -> bool {
 }
 
 fn recall_query_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["cosa ti ricordi di me", "cosa sai di me"],
-        _ => &["what do you remember about me", "what do you know about me"],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["cosa ti ricordi di me", "cosa sai di me"],
+        SupportedLocale::De => &["was weißt du über mich", "was hast du dir über mich gemerkt", "was merkst du dir über mich"],
+        SupportedLocale::En => &["what do you remember about me", "what do you know about me"],
     }
 }
 
@@ -419,36 +478,41 @@ fn is_recall_query_phrase(normalized: &str, locale: &str) -> bool {
 
 /// Spoken when a fact is stored.
 pub fn fact_remembered_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Fatto, me ne ricorderò.",
-        _ => "Got it — I'll remember that.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Fatto, me ne ricorderò.",
+        SupportedLocale::De => "Alles klar, das merke ich mir.",
+        SupportedLocale::En => "Got it — I'll remember that.",
     }
 }
 
 /// True when a stripped capture payload is a bare "my name" request (no name
 /// given) — the trigger to elicit the name rather than store a fact.
 fn is_bare_name_request(payload: &str, locale: &str) -> bool {
-    match locale {
-        "it" => payload == "il mio nome",
-        _ => payload == "my name",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => payload == "il mio nome",
+        SupportedLocale::De => payload == "mein name" || payload == "meinen namen",
+        SupportedLocale::En => payload == "my name",
     }
 }
 
 /// Lead-in filler words skipped before the name token.
 fn name_fillers(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["mi", "chiamo", "sono", "il", "mio", "nome", "è", "chiamami",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["mi", "chiamo", "sono", "il", "mio", "nome", "è", "chiamami",
                   "puoi", "chiamarmi", "ecco", "beh"],
-        _ => &["my", "name", "name's", "is", "the", "i", "i'm", "im", "am", "it",
+        SupportedLocale::De => &["ich", "heiße", "heisse", "bin", "mein", "name", "ist", "nenn",
+                  "mich", "du", "kannst", "einfach", "äh", "ähm", "also", "nun"],
+        SupportedLocale::En => &["my", "name", "name's", "is", "the", "i", "i'm", "im", "am", "it",
                "it's", "its", "call", "me", "you", "can", "just", "um", "uh", "er", "well"],
     }
 }
 
 /// Obvious refusals — a reply of one of these yields no name.
 fn name_refusals(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["no", "niente", "nulla", "boh"],
-        _ => &["no", "nope", "nah", "nothing", "none", "nevermind"],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["no", "niente", "nulla", "boh"],
+        SupportedLocale::De => &["nein", "nee", "nichts", "egal", "vergiss"],
+        SupportedLocale::En => &["no", "nope", "nah", "nothing", "none", "nevermind"],
     }
 }
 
@@ -497,73 +561,82 @@ fn extract_name(raw_input: &str, locale: &str) -> Option<String> {
 /// The locale-natural remembered fact for a captured name. Must stay readable
 /// by the frontend's `detectUserName`.
 fn name_fact_for(locale: &str, name: &str) -> String {
-    match locale {
-        "it" => format!("mi chiamo {name}"),
-        _ => format!("my name is {name}"),
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("mi chiamo {name}"),
+        SupportedLocale::De => format!("ich heiße {name}"),
+        SupportedLocale::En => format!("my name is {name}"),
     }
 }
 
 /// Prompt asking the user for their name.
 fn name_prompt_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Come ti chiami?",
-        _ => "What's your name?",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Come ti chiami?",
+        SupportedLocale::De => "Wie heißt du?",
+        SupportedLocale::En => "What's your name?",
     }
 }
 
 /// Warm ack once the name is captured.
 fn name_captured_ack_for(locale: &str, name: &str) -> String {
-    match locale {
-        "it" => format!("Piacere di conoscerti, {name}!"),
-        _ => format!("Nice to meet you, {name}!"),
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("Piacere di conoscerti, {name}!"),
+        SupportedLocale::De => format!("Schön, dich kennenzulernen, {name}!"),
+        SupportedLocale::En => format!("Nice to meet you, {name}!"),
     }
 }
 
 /// Spoken when the reply held no usable name (single-shot; no retry).
 fn name_not_caught_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Scusa, non ho capito il nome — puoi dirmelo quando vuoi con \"mi chiamo …\".",
-        _ => "Sorry, I didn't catch a name — you can tell me any time by saying \"my name is …\".",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Scusa, non ho capito il nome — puoi dirmelo quando vuoi con \"mi chiamo …\".",
+        SupportedLocale::De => "Entschuldigung, ich habe keinen Namen verstanden — sag mir einfach jederzeit \"ich heiße …\".",
+        SupportedLocale::En => "Sorry, I didn't catch a name — you can tell me any time by saying \"my name is …\".",
     }
 }
 
 /// Spoken when a specific fact is forgotten.
 pub fn fact_forgotten_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Va bene, l'ho dimenticato.",
-        _ => "Okay, I've forgotten that.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Va bene, l'ho dimenticato.",
+        SupportedLocale::De => "Okay, das vergesse ich.",
+        SupportedLocale::En => "Okay, I've forgotten that.",
     }
 }
 
 /// Spoken when a forget command matched nothing.
 pub fn fact_not_found_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Non me lo ricordavo comunque.",
-        _ => "I didn't have that one.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Non me lo ricordavo comunque.",
+        SupportedLocale::De => "Dazu hatte ich mir nichts gemerkt.",
+        SupportedLocale::En => "I didn't have that one.",
     }
 }
 
 /// Spoken when all facts are cleared.
 pub fn facts_cleared_ack_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Va bene, ho dimenticato tutto quello che sapevo su di te.",
-        _ => "Okay, I've forgotten everything I knew about you.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Va bene, ho dimenticato tutto quello che sapevo su di te.",
+        SupportedLocale::De => "Okay, ich habe alles vergessen, was ich über dich wusste.",
+        SupportedLocale::En => "Okay, I've forgotten everything I knew about you.",
     }
 }
 
 /// Lead-in spoken before the recalled facts list.
 pub fn recall_query_intro_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Ecco cosa ricordo di te:",
-        _ => "Here's what I remember about you:",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Ecco cosa ricordo di te:",
+        SupportedLocale::De => "Das habe ich mir über dich gemerkt:",
+        SupportedLocale::En => "Here's what I remember about you:",
     }
 }
 
 /// Spoken for the recall query when nothing is stored.
 pub fn no_facts_remembered_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Non ricordo ancora nulla su di te.",
-        _ => "I don't remember anything about you yet.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Non ricordo ancora nulla su di te.",
+        SupportedLocale::De => "Ich weiß noch nichts über dich.",
+        SupportedLocale::En => "I don't remember anything about you yet.",
     }
 }
 
@@ -571,9 +644,10 @@ pub fn no_facts_remembered_for(locale: &str) -> &'static str {
 /// itself, whether or not a cloud assistant is offered after it.
 #[cfg(feature = "llm")]
 fn not_sure_for(locale: &str) -> &'static str {
-    match locale {
-        "it" => "Non lo so con certezza.",
-        _ => "I'm not sure about that.",
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => "Non lo so con certezza.",
+        SupportedLocale::De => "Da bin ich mir nicht sicher.",
+        SupportedLocale::En => "I'm not sure about that.",
     }
 }
 
@@ -582,9 +656,10 @@ fn not_sure_for(locale: &str) -> &'static str {
 #[cfg(feature = "llm")]
 fn handoff_offer_for(locale: &str, said: &str, assistant: &str) -> String {
     let lead = if said.is_empty() { not_sure_for(locale) } else { said };
-    match locale {
-        "it" => format!("{lead} Vuoi che lo chieda a {assistant}?"),
-        _ => format!("{lead} Would you like me to ask {assistant}?"),
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => format!("{lead} Vuoi che lo chieda a {assistant}?"),
+        SupportedLocale::De => format!("{lead} Soll ich {assistant} fragen?"),
+        SupportedLocale::En => format!("{lead} Would you like me to ask {assistant}?"),
     }
 }
 
@@ -593,18 +668,20 @@ fn handoff_offer_for(locale: &str, said: &str, assistant: &str) -> String {
 /// "do not".
 // it: DRAFT, needs native review.
 fn handoff_yes_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["sì", "si", "certo", "ok", "okay", "va bene", "dai", "vai", "volentieri", "perché no", "chiedi"],
-        _ => &["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "please", "go ahead", "do it", "alright", "all right", "of course", "why not", "ask"],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["sì", "si", "certo", "ok", "okay", "va bene", "dai", "vai", "volentieri", "perché no", "chiedi"],
+        SupportedLocale::De => &["ja", "jo", "klar", "gerne", "gern", "ok", "okay", "bitte", "mach", "mach mal", "na klar", "warum nicht", "frag"],
+        SupportedLocale::En => &["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "please", "go ahead", "do it", "alright", "all right", "of course", "why not", "ask"],
     }
 }
 
 /// Replies turning the handoff offer down, matched the same way.
 // it: DRAFT, needs native review.
 fn handoff_no_phrases(locale: &str) -> &'static [&'static str] {
-    match locale {
-        "it" => &["no", "niente", "non importa", "non serve", "lascia"],
-        _ => &["no", "nope", "nah", "do not", "not now", "not needed"],
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::It => &["no", "niente", "non importa", "non serve", "lascia"],
+        SupportedLocale::De => &["nein", "nee", "lass", "nicht nötig", "nicht jetzt", "egal"],
+        SupportedLocale::En => &["no", "nope", "nah", "do not", "not now", "not needed"],
     }
 }
 
@@ -2817,22 +2894,28 @@ fn build_assistant_routing_prompt(
     skills: &[(String, String, String)],
     locale: &str,
 ) -> String {
-    let header = match locale {
-        "it" => "Sei un router di skill. L'utente ha detto:",
-        "es" => "Eres un enrutador de habilidades. El usuario dijo:",
-        "fr" => "Tu es un routeur de compétences. L'utilisateur a dit:",
-        "de" => "Du bist ein Skill-Router. Der Benutzer sagte:",
-        // Unknown locale falls back to English instructions — the
-        // skill list itself is what the model needs to match against,
-        // and skill ids are language-neutral.
-        _ => "You are a skill router. The user said:",
+    let header = match SupportedLocale::from_code(locale) {
+        Some(SupportedLocale::It) => "Sei un router di skill. L'utente ha detto:",
+        Some(SupportedLocale::De) => "Du bist ein Skill-Router. Der Nutzer sagte:",
+        Some(SupportedLocale::En) => "You are a skill router. The user said:",
+        None => match locale {
+            "es" => "Eres un enrutador de habilidades. El usuario dijo:",
+            "fr" => "Tu es un routeur de compétences. L'utilisateur a dit:",
+            // Unknown locale falls back to English instructions — the
+            // skill list itself is what the model needs to match against,
+            // and skill ids are language-neutral.
+            _ => "You are a skill router. The user said:",
+        },
     };
-    let pick_line = match locale {
-        "it" => "Scegli la skill che meglio corrisponde. Rispondi solo con l'id della skill sulla prima riga, oppure \"NONE\" se nessuna è appropriata. Non aggiungere spiegazioni.",
-        "es" => "Elige la habilidad que mejor coincida. Responde solo con el id de la habilidad en la primera línea, o \"NONE\" si ninguna es apropiada. No expliques.",
-        "fr" => "Choisis la compétence qui correspond le mieux. Réponds uniquement avec l'id de la compétence sur la première ligne, ou \"NONE\" si aucune ne convient. N'explique pas.",
-        "de" => "Wähle den passenden Skill. Antworte nur mit der Skill-ID in der ersten Zeile, oder \"NONE\", wenn keiner passt. Keine Erklärungen.",
-        _ => "Pick the skill that best matches. Respond with just the skill id on the first line, or \"NONE\" if none fit. Do not explain.",
+    let pick_line = match SupportedLocale::from_code(locale) {
+        Some(SupportedLocale::It) => "Scegli la skill che meglio corrisponde. Rispondi solo con l'id della skill sulla prima riga, oppure \"NONE\" se nessuna è appropriata. Non aggiungere spiegazioni.",
+        Some(SupportedLocale::De) => "Wähle den passenden Skill. Antworte nur mit der Skill-ID in der ersten Zeile, oder \"NONE\", wenn keiner passt. Keine Erklärungen.",
+        Some(SupportedLocale::En) => "Pick the skill that best matches. Respond with just the skill id on the first line, or \"NONE\" if none fit. Do not explain.",
+        None => match locale {
+            "es" => "Elige la habilidad que mejor coincida. Responde solo con el id de la habilidad en la primera línea, o \"NONE\" si ninguna es apropiada. No expliques.",
+            "fr" => "Choisis la compétence qui correspond le mieux. Réponds uniquement avec l'id de la compétence sur la première ligne, ou \"NONE\" si aucune ne convient. N'explique pas.",
+            _ => "Pick the skill that best matches. Respond with just the skill id on the first line, or \"NONE\" if none fit. Do not explain.",
+        },
     };
 
     let mut catalogue = String::new();

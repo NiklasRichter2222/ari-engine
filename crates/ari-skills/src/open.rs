@@ -1,4 +1,4 @@
-use ari_core::{AppEntry, ExampleUtterance, FallbackTier, Response, Skill, SkillContext, Specificity};
+use ari_core::{AppEntry, ExampleUtterance, FallbackTier, Response, Skill, SkillContext, Specificity, SupportedLocale};
 
 // English + Italian trigger verbs. Same union-dictionary pattern as
 // the other built-ins — words don't collide across these languages so
@@ -13,6 +13,8 @@ const TRIGGER_WORDS: &[&str] = &[
     // "aprila"/"aprilo" (open-it). Natural spoken Italian that the bare
     // `apri` trigger misses because the clitic fuses onto the verb.
     "aprimi", "aprila", "aprilo", "avviami", "avviala", "avvialo",
+    // German
+    "öffne", "starte",
 ];
 
 // Router training examples. Natural raw text as a user would actually
@@ -265,6 +267,19 @@ fn target_matches_app(target: &str, apps: &[AppEntry]) -> bool {
         })
 }
 
+const OPEN_EXAMPLES_DE: &[ExampleUtterance] = &[
+    ExampleUtterance { text: "öffne {app}", args: r#"{"app_name": "{app}"}"#, weight: 0.95 },
+    ExampleUtterance { text: "öffne {app} bitte", args: r#"{"app_name": "{app}"}"#, weight: 0.9 },
+    ExampleUtterance { text: "kannst du {app} öffnen", args: r#"{"app_name": "{app}"}"#, weight: 0.95 },
+    ExampleUtterance { text: "starte {app}", args: r#"{"app_name": "{app}"}"#, weight: 0.95 },
+    ExampleUtterance { text: "starte bitte {app}", args: r#"{"app_name": "{app}"}"#, weight: 0.9 },
+    ExampleUtterance { text: "öffne die einstellungen", args: r#"{"app_name": "Settings"}"#, weight: 0.95 },
+    ExampleUtterance { text: "öffne die kamera", args: r#"{"app_name": "Camera"}"#, weight: 0.95 },
+    ExampleUtterance { text: "öffne den kalender", args: r#"{"app_name": "Calendar"}"#, weight: 0.95 },
+    ExampleUtterance { text: "öffne die mails", args: r#"{"app_name": "Mail"}"#, weight: 0.95 },
+    ExampleUtterance { text: "öffne spotify", args: r#"{"app_name": "Spotify"}"#, weight: 0.95 },
+];
+
 impl Skill for OpenSkill {
     fn id(&self) -> &str {
         "open"
@@ -287,9 +302,10 @@ impl Skill for OpenSkill {
     }
 
     fn example_utterances_for(&self, locale: &str) -> &[ExampleUtterance] {
-        match locale {
-            "it" => OPEN_EXAMPLES_IT,
-            _ => OPEN_EXAMPLES_EN,
+        match SupportedLocale::resolve(locale) {
+            SupportedLocale::It => OPEN_EXAMPLES_IT,
+            SupportedLocale::De => OPEN_EXAMPLES_DE,
+            SupportedLocale::En => OPEN_EXAMPLES_EN,
         }
     }
 
@@ -333,9 +349,10 @@ impl Skill for OpenSkill {
                 "launch_app": target,
             })),
             None => Response::Text(
-                match ctx.locale.as_str() {
-                    "it" => "Cosa vuoi che apra?",
-                    _ => "What would you like me to open?",
+                match SupportedLocale::resolve(ctx.locale.as_str()) {
+                    SupportedLocale::It => "Cosa vuoi che apra?",
+                    SupportedLocale::De => "Was möchtest du öffnen?",
+                    SupportedLocale::En => "What would you like me to open?",
                 }
                 .to_string(),
             ),

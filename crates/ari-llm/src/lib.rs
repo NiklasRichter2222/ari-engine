@@ -16,6 +16,7 @@ mod litert;
 pub use cpu::cpu_features;
 pub use litert::set_library_path;
 
+use ari_core::SupportedLocale;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -573,6 +574,7 @@ fn strip_reasoning(text: &str, open: &str, close: &str) -> String {
 /// directory + an arm in [`build_system_prompt`].
 const PROMPT_EN_SYSTEM: &str = include_str!("../prompts/en/system.md");
 const PROMPT_IT_SYSTEM: &str = include_str!("../prompts/it/system.md");
+const PROMPT_DE_SYSTEM: &str = include_str!("../prompts/de/system.md");
 
 /// The Small tier's prompt: one short sentence, and no word about answering
 /// "best" questions from what it knows. Gemma 3 1B answered worse with the
@@ -580,6 +582,7 @@ const PROMPT_IT_SYSTEM: &str = include_str!("../prompts/it/system.md");
 /// read out before an answer), so it keeps this one (ari-android#37).
 const PROMPT_EN_SYSTEM_SMALL: &str = include_str!("../prompts/en/system-small.md");
 const PROMPT_IT_SYSTEM_SMALL: &str = include_str!("../prompts/it/system-small.md");
+const PROMPT_DE_SYSTEM_SMALL: &str = include_str!("../prompts/de/system-small.md");
 
 /// The same prompts for when a cloud assistant can take over: a question
 /// needing live information gets [`HANDOFF_MARKER`] rather than a refusal,
@@ -587,8 +590,10 @@ const PROMPT_IT_SYSTEM_SMALL: &str = include_str!("../prompts/it/system-small.md
 /// refusal, since no cloud assistant can do that either.
 const PROMPT_EN_SYSTEM_HANDOFF: &str = include_str!("../prompts/en/system-handoff.md");
 const PROMPT_IT_SYSTEM_HANDOFF: &str = include_str!("../prompts/it/system-handoff.md");
+const PROMPT_DE_SYSTEM_HANDOFF: &str = include_str!("../prompts/de/system-handoff.md");
 const PROMPT_EN_SYSTEM_SMALL_HANDOFF: &str = include_str!("../prompts/en/system-small-handoff.md");
 const PROMPT_IT_SYSTEM_SMALL_HANDOFF: &str = include_str!("../prompts/it/system-small-handoff.md");
+const PROMPT_DE_SYSTEM_SMALL_HANDOFF: &str = include_str!("../prompts/de/system-small-handoff.md");
 
 /// The QA-style system prompt for the on-device LLM fallback. Picks
 /// the locale-specific template for the model's tier and trims trailing
@@ -607,19 +612,19 @@ fn build_system_prompt(
     personality: &str,
 ) -> String {
     let small = tier == BuiltinTier::Small;
-    let template = match (locale, small, handoff) {
-        ("it", true, false) => PROMPT_IT_SYSTEM_SMALL,
-        ("it", false, false) => PROMPT_IT_SYSTEM,
-        ("it", true, true) => PROMPT_IT_SYSTEM_SMALL_HANDOFF,
-        ("it", false, true) => PROMPT_IT_SYSTEM_HANDOFF,
-        // No template for other locales — silently fall through to
-        // English. Engine-level logging tracks the active locale
-        // so the dev can see this is happening; we don't surface
-        // it as a model error.
-        (_, true, false) => PROMPT_EN_SYSTEM_SMALL,
-        (_, false, false) => PROMPT_EN_SYSTEM,
-        (_, true, true) => PROMPT_EN_SYSTEM_SMALL_HANDOFF,
-        (_, false, true) => PROMPT_EN_SYSTEM_HANDOFF,
+    let template = match (SupportedLocale::resolve(locale), small, handoff) {
+        (SupportedLocale::It, true, false) => PROMPT_IT_SYSTEM_SMALL,
+        (SupportedLocale::It, false, false) => PROMPT_IT_SYSTEM,
+        (SupportedLocale::It, true, true) => PROMPT_IT_SYSTEM_SMALL_HANDOFF,
+        (SupportedLocale::It, false, true) => PROMPT_IT_SYSTEM_HANDOFF,
+        (SupportedLocale::De, true, false) => PROMPT_DE_SYSTEM_SMALL,
+        (SupportedLocale::De, false, false) => PROMPT_DE_SYSTEM,
+        (SupportedLocale::De, true, true) => PROMPT_DE_SYSTEM_SMALL_HANDOFF,
+        (SupportedLocale::De, false, true) => PROMPT_DE_SYSTEM_HANDOFF,
+        (SupportedLocale::En, true, false) => PROMPT_EN_SYSTEM_SMALL,
+        (SupportedLocale::En, false, false) => PROMPT_EN_SYSTEM,
+        (SupportedLocale::En, true, true) => PROMPT_EN_SYSTEM_SMALL_HANDOFF,
+        (SupportedLocale::En, false, true) => PROMPT_EN_SYSTEM_HANDOFF,
     };
     let mut prompt = template.trim().to_string();
     if has_history {

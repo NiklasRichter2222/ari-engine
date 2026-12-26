@@ -410,14 +410,14 @@ mod tests {
     /// tier; those examples are still the model's evidence for what the skill
     /// MEANS). Only a hit on a DIFFERENT skill is a defect.
     ///
-    /// Scoped to the real manifests and both shipped locales, because the
+    /// Scoped to the real manifests and every shipped locale, because the
     /// property is only meaningful against the catalogue that actually ships.
     #[test]
     fn no_router_example_is_poached_by_another_skill() {
         let root = real_skills_root();
         let mut poached = Vec::new();
 
-        for locale in ["en", "it"] {
+        for locale in ari_core::SupportedLocale::ALL.iter().map(|l| l.code()) {
             let mut engine = ari_runtime::build_engine_with_builtins();
             engine.set_locale(locale.to_string());
             // The host pushes this during engine construction, before any

@@ -14,10 +14,11 @@ pub const MAX_SUGGESTIONS: usize = 4;
 /// Only phrasings that reliably name the user. "I am" and "I'm" were dropped:
 /// they catch "I am hungry". "Call me" stays, though "call me later" slips
 /// through.
-static NAME_PATTERNS: LazyLock<[Regex; 2]> = LazyLock::new(|| {
+static NAME_PATTERNS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
     [
         r"(?i)(?:the user'?s name is|my name is|call me)\s+(\p{L}[\p{L}\-']{1,30})",
         r"(?i)(?:mi chiamo|il mio nome è|chiamami)\s+(\p{L}[\p{L}\-']{1,30})",
+        r"(?i)(?:ich heiße|ich heisse|mein name ist|nenn mich)\s+(\p{L}[\p{L}\-']{1,30})",
     ]
     .map(|pattern| Regex::new(pattern).expect("the name patterns compile"))
 });

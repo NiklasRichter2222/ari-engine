@@ -1,4 +1,4 @@
-use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity};
+use ari_core::{ExampleUtterance, Response, Skill, SkillContext, Specificity, SupportedLocale};
 use chrono::{Datelike, Local};
 
 // English + Italian. Same union-dictionary pattern as `current_time` —
@@ -20,6 +20,12 @@ const TRIGGER_PHRASES: &[&[&str]] = &[
     &["che", "data"],
     &["data", "oggi"],
     &["data", "attuale"],
+    // German
+    &["welches", "datum"],
+    &["heutiges", "datum"],
+    &["aktuelles", "datum"],
+    &["welcher", "tag"],
+    &["welchen", "tag"],
 ];
 
 // Router training examples. Natural raw text as a user would actually say it.
@@ -488,6 +494,19 @@ const DATE_EXAMPLES_IT: &[ExampleUtterance] = &[
     ExampleUtterance { text: "mi potrebbe dire la data", args: "{}", weight: 0.95 },
 ];
 
+const DATE_EXAMPLES_DE: &[ExampleUtterance] = &[
+    ExampleUtterance { text: "welcher tag ist heute", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "welchen tag haben wir heute", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "welches datum haben wir heute", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "welches datum ist heute", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "der wievielte ist heute", args: "{}", weight: 0.95 },
+    ExampleUtterance { text: "was für ein tag ist heute", args: "{}", weight: 0.9 },
+    ExampleUtterance { text: "sag mir das datum", args: "{}", weight: 0.9 },
+    ExampleUtterance { text: "kannst du mir das datum sagen", args: "{}", weight: 0.9 },
+    ExampleUtterance { text: "heutiges datum", args: "{}", weight: 0.9 },
+    ExampleUtterance { text: "aktuelles datum", args: "{}", weight: 0.9 },
+];
+
 pub struct DateSkill;
 
 impl DateSkill {
@@ -520,19 +539,19 @@ impl Skill for DateSkill {
     }
 
     fn example_utterances_for(&self, locale: &str) -> &[ExampleUtterance] {
-        match locale {
-            "it" => DATE_EXAMPLES_IT,
-            _ => DATE_EXAMPLES_EN,
+        match SupportedLocale::resolve(locale) {
+            SupportedLocale::It => DATE_EXAMPLES_IT,
+            SupportedLocale::De => DATE_EXAMPLES_DE,
+            SupportedLocale::En => DATE_EXAMPLES_EN,
         }
     }
 
     fn score(&self, input: &str, _ctx: &SkillContext) -> f32 {
         let words: Vec<&str> = input.split_whitespace().collect();
 
-        // English "time" / Italian "ora"/"ore" — any of these in the
-        // input means the user wants the time skill, not date. Mirrors
-        // the English-only guard that was here before; same intent.
-        const TIME_WORDS: &[&str] = &["time", "ora", "ore"];
+        // English "time" / Italian "ora"/"ore" / German "uhr"/"uhrzeit" — any
+        // of these in the input means the user wants the time skill, not date.
+        const TIME_WORDS: &[&str] = &["time", "ora", "ore", "uhr", "uhrzeit"];
         if words.iter().any(|w| TIME_WORDS.contains(w)) {
             return 0.0;
         }
@@ -566,13 +585,18 @@ impl Skill for DateSkill {
         let month_idx = now.month() as usize; // 1..=12
         let day = now.day();
         let year = now.year();
-        let response = match ctx.locale.as_str() {
-            "it" => {
+        let response = match SupportedLocale::resolve(ctx.locale.as_str()) {
+            SupportedLocale::It => {
                 let weekday = ITALIAN_WEEKDAYS[weekday_idx];
                 let month = ITALIAN_MONTHS[month_idx];
                 format!("Oggi è {} {} {} {}.", weekday, day, month, year)
             }
-            _ => {
+            SupportedLocale::De => {
+                let weekday = GERMAN_WEEKDAYS[weekday_idx];
+                let month = GERMAN_MONTHS[month_idx];
+                format!("Heute ist {}, der {}. {} {}.", weekday, day, month, year)
+            }
+            SupportedLocale::En => {
                 let formatted = now.format("%A, %B %-d, %Y").to_string();
                 format!("Today is {}.", formatted)
             }
@@ -590,6 +614,17 @@ const ITALIAN_WEEKDAYS: [&str; 7] = [
 const ITALIAN_MONTHS: [&str; 13] = [
     "", "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
     "agosto", "settembre", "ottobre", "novembre", "dicembre",
+];
+
+// Index 0 = Monday (chrono's `num_days_from_monday`).
+const GERMAN_WEEKDAYS: [&str; 7] = [
+    "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag",
+];
+
+// Index 0 unused — months are 1..=12.
+const GERMAN_MONTHS: [&str; 13] = [
+    "", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+    "August", "September", "Oktober", "November", "Dezember",
 ];
 
 #[cfg(test)]

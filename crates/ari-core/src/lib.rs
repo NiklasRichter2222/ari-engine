@@ -1,9 +1,12 @@
 pub mod envelope;
 pub mod llm_models;
+pub mod locale;
 pub mod model_manifest;
 pub mod model_memory;
 pub mod model_updates;
 pub mod settings_backup;
+
+pub use locale::SupportedLocale;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -637,15 +640,17 @@ pub fn replace_number_words(input: &str) -> String {
 ///   first Italian skill).
 /// - Any other locale — lowercase + punctuation strip only.
 ///
-/// Adding a new locale: extend the `match locale` block — the rest of
-/// the pipeline (lowercase, punctuation strip) is locale-neutral.
+/// Adding a new locale: add a variant to [`SupportedLocale`] and the
+/// compiler will flag every `match loc` below — the rest of the pipeline
+/// (lowercase, punctuation strip) is locale-neutral.
 pub fn normalize_input(input: &str, locale: &str) -> String {
     let lower = input.to_lowercase();
+    let loc = SupportedLocale::from_code(locale);
 
-    let pre_clean = match locale {
-        "en" => expand_english_contractions(&lower),
-        "it" => strip_italian_elisions(&lower),
-        _ => lower,
+    let pre_clean = match loc {
+        Some(SupportedLocale::En) => expand_english_contractions(&lower),
+        Some(SupportedLocale::It) => strip_italian_elisions(&lower),
+        Some(SupportedLocale::De) | None => lower,
     };
 
     let chars: Vec<char> = pre_clean.chars().collect();
@@ -666,15 +671,15 @@ pub fn normalize_input(input: &str, locale: &str) -> String {
         .collect::<Vec<&str>>()
         .join(" ");
 
-    let cleaned = match locale {
-        "en" => collapse_meridiem(&cleaned),
-        _ => cleaned,
+    let cleaned = match loc {
+        Some(SupportedLocale::En) => collapse_meridiem(&cleaned),
+        Some(SupportedLocale::It | SupportedLocale::De) | None => cleaned,
     };
     let cleaned = strip_sentence_stops(&cleaned);
 
-    match locale {
-        "en" => replace_number_words(&cleaned),
-        _ => cleaned,
+    match loc {
+        Some(SupportedLocale::En) => replace_number_words(&cleaned),
+        Some(SupportedLocale::It | SupportedLocale::De) | None => cleaned,
     }
 }
 
