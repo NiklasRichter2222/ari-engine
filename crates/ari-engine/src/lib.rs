@@ -236,9 +236,12 @@ fn enter_conversation_phrases(locale: &str) -> &'static [&'static str] {
         ],
         SupportedLocale::De => &[
             "lass uns reden",
+            "lasst uns reden",
             "reden wir",
             "lass uns quatschen",
+            "lasst uns quatschen",
             "lass uns unterhalten",
+            "lasst uns unterhalten",
             "hör weiter zu",
             "unterhaltung starten",
             "starte eine unterhaltung",
@@ -3130,22 +3133,41 @@ const MAX_ONDEVICE_WAIT: std::time::Duration = std::time::Duration::from_secs(60
 /// longer than [`DELAY_PHRASE_AFTER`]. One is picked per slow
 /// round-trip — no need for cryptographic randomness, just enough
 /// rotation that consecutive slow calls don't repeat the same line.
-const DELAY_PHRASES: &[&str] = &[
-    "Hang on...",
-    "One moment...",
-    "Just a sec...",
-    "Working...",
-    "Checking...",
-    "Be right with you...",
-];
+fn delay_phrases(locale: &str) -> &'static [&'static str] {
+    match SupportedLocale::resolve(locale) {
+        SupportedLocale::En => &[
+            "Hang on...",
+            "One moment...",
+            "Just a sec...",
+            "Working...",
+            "Checking...",
+            "Be right with you...",
+        ],
+        SupportedLocale::It => &[
+            "Un momento...",
+            "Attendi un attimo...",
+            "Ci sto lavorando...",
+            "Controllo subito...",
+            "Un secondo...",
+        ],
+        SupportedLocale::De => &[
+            "Einen Moment...",
+            "Kurz warten...",
+            "Einen Augenblick...",
+            "Ich schaue nach...",
+            "Gleich da...",
+        ],
+    }
+}
 
-fn pick_delay_phrase() -> &'static str {
+fn pick_delay_phrase(locale: &str) -> &'static str {
+    let phrases = delay_phrases(locale);
     let idx = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.subsec_nanos() as usize)
         .unwrap_or(0)
-        % DELAY_PHRASES.len();
-    DELAY_PHRASES[idx]
+        % phrases.len();
+    phrases[idx]
 }
 
 /// The capability a skill must declare to emit a critical, full-takeover
@@ -3278,7 +3300,7 @@ fn run_consult_phase_two(
         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
             // Slow round-trip: tell the user we're still on it, then
             // wait up to max_wait total before giving up.
-            let phrase = pick_delay_phrase();
+            let phrase = pick_delay_phrase(&ctx.locale);
             log(
                 LogLevel::Info,
                 &format!("layer-c: assistant slow (>{}s) — pushing delay phrase {phrase:?}",
@@ -6553,6 +6575,10 @@ mod tests {
             assert!(is_enter_conversation_phrase(p, "en"), "should match: {p}");
         }
         assert!(is_enter_conversation_phrase("parliamo", "it"));
+        assert!(is_enter_conversation_phrase("lass uns reden", "de"));
+        assert!(is_enter_conversation_phrase("lasst uns reden", "de"));
+        assert!(is_enter_conversation_phrase("lasst uns quatschen", "de"));
+        assert!(is_enter_conversation_phrase("lasst uns unterhalten", "de"));
         assert!(!is_enter_conversation_phrase("what time is it", "en"));
         assert!(!is_enter_conversation_phrase("let us talk about the weather", "en"));
 
@@ -7225,5 +7251,12 @@ mod tests {
         engine.adopt_conversation(&[Exchange { user: "q".into(), answer: "a".into(), markdown: None }]);
         engine.set_conversation_memory_enabled(true);
         assert!(engine.conversation_context().is_empty());
+    }
+
+    #[test]
+    fn pick_delay_phrase_matches_locale() {
+        assert!(delay_phrases("en").contains(&pick_delay_phrase("en")));
+        assert!(delay_phrases("it").contains(&pick_delay_phrase("it")));
+        assert!(delay_phrases("de").contains(&pick_delay_phrase("de")));
     }
 }

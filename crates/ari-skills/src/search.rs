@@ -28,6 +28,7 @@ const COMMANDS: &[&[&str]] = &[
     &["search", "for"],
     &["search"],
     &["look", "up"],
+    &["google", "nach"],
     &["google"],
     &["find", "out", "about"],
     &["find", "out"],
@@ -43,7 +44,6 @@ const COMMANDS: &[&[&str]] = &[
     &["suche"],
     &["such"],
     &["google", "nach"],
-    &["google"],
     &["schau", "nach"],
 ];
 
@@ -58,6 +58,10 @@ const BRIDGES: &[&[&str]] = &[
     // Italian: su internet (on the internet), in rete (online)
     &["su", "internet"],
     &["in", "rete"],
+    // German
+    &["im", "internet"],
+    &["im", "web"],
+    &["nach"],
 ];
 
 /// After the query: "google that for me", "search for cats please".
@@ -472,5 +476,23 @@ mod tests {
             }
             other => panic!("expected Action, got {other:?}"),
         }
+    }
+
+    // --- German ---
+
+    #[test]
+    fn query_strips_german_google_nach_and_bridges() {
+        assert_eq!(
+            command_query("google nach rezepten für pfannkuchen").as_deref(),
+            Some("rezepten für pfannkuchen")
+        );
+        assert_eq!(
+            command_query("suche im internet nach rezepten für pfannkuchen").as_deref(),
+            Some("rezepten für pfannkuchen")
+        );
+        assert_eq!(
+            command_query("suche nach pfannkuchen").as_deref(),
+            Some("pfannkuchen")
+        );
     }
 }
